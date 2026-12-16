@@ -1,275 +1,228 @@
-const smartForm = document.querySelector('#smart-form');
-const docxInput = document.querySelector('#docx');
-const docxDropzone = document.querySelector('#docx-dropzone');
-const docStatus = document.querySelector('#doc-status');
-const docName = document.querySelector('#doc-name');
-const docSummary = document.querySelector('#doc-summary');
-const codeInput = document.querySelector('#code-files');
-const codeDropzone = document.querySelector('#code-dropzone');
-const codeList = document.querySelector('#code-list');
-const insertMode = document.querySelector('#insert-mode');
-const afterPageField = document.querySelector('#after-page-field');
-const pageHint = document.querySelector('#page-hint');
-const startFigure = document.querySelector('#start-figure');
-const buildButton = document.querySelector('#build-button');
-const formError = document.querySelector('#form-error');
-const emptyState = document.querySelector('#empty-state');
-const smartResult = document.querySelector('#smart-result');
-const previewCount = document.querySelector('#preview-count');
-const resultControls = document.querySelector('#result-controls');
-const smartSummary = document.querySelector('#smart-summary');
-const keepAdding = document.querySelector('#keep-adding');
-const downloadDocx = document.querySelector('#download-docx');
-const newDocxButton = document.querySelector('#new-docx');
-let docFile = null;
-let docIsNew = false;
-let docId = null;
-let lastBuild = null;
-let codeFiles = [];
+{
+  const { plural, postForm, errorBox, wireDropTarget, fileList, checkUpload, busyButton, skippedMessage } = Hermit;
+  const $ = selector => document.querySelector(selector);
 
-const MAX_FILES = 20;
-const MAX_UPLOAD_BYTES = 40 * 1024 * 1024;
+  const form = $('#smart-form');
+  const docCard = $('#doc-card');
+  const docInput = $('#docx');
+  const docName = $('#doc-name');
+  const docInfo = $('#doc-info');
+  const docReset = $('#doc-reset');
+  const codeInput = $('#code-files');
+  const insertMode = $('#insert-mode');
+  const continueOption = insertMode.querySelector('option[value="continue"]');
+  const afterPageField = $('#after-page-field');
+  const startFigure = $('#start-figure');
+  const captionInput = $('#caption-template');
+  const captionPreview = $('#caption-preview');
+  const showError = errorBox($('#form-error'));
+  const setBusy = busyButton($('#build-button'), 'Building…');
+  const loading = $('#loading');
+  const empty = $('#empty');
+  const pages = $('#pages');
+  const summary = $('#summary');
+  const actions = $('#actions');
+  const keepAdding = $('#keep-adding');
+  const download = $('#download-docx');
 
-function showError(message) {
-  formError.textContent = message;
-  formError.hidden = !message;
-}
+  const BLANK = { pages_estimate: 1, figures: 0, next_figure: 1 };
+  // kind: "new" (blank), "file" (uploaded .docx) or "id" (copy Hermit built earlier).
+  let doc = { kind: 'new', name: 'New document', info: BLANK };
+  let lastBuild = null;
 
-async function postForm(url, data, fallback) {
-  let response;
-  try {
-    response = await fetch(url, { method: 'POST', body: data });
-  } catch {
-    throw new Error('Could not reach HermitSmart. Check that "python app.py" is still running, then try again.');
-  }
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || fallback);
-  return payload;
-}
+  const code = fileList({
+    list: $('#code-list'),
+    clearButton: $('#code-clear'),
+    onChange: updateCaptionPreview,
+  });
 
-function plural(count, word) {
-  return `${count} ${word}${count === 1 ? '' : 's'}`;
-}
-
-function describeDocument(name, info, note) {
-  docName.textContent = name;
-  const figures = info.figures
-    ? `${plural(info.figures, 'HermitSmart figure')} found. New figures start at Fig ${info.next_figure}.`
-    : 'No HermitSmart figures yet.';
-  docSummary.textContent = `${note ? `${note} · ` : ''}About ${plural(info.pages_estimate, 'page')}. ${figures}`;
-  docStatus.hidden = false;
-  startFigure.placeholder = `Auto (${info.next_figure})`;
-}
-
-function updateInsertFields() {
-  const afterPage = insertMode.value === 'after_page';
-  afterPageField.hidden = !afterPage;
-  pageHint.hidden = !afterPage;
-}
-insertMode.addEventListener('change', updateInsertFields);
-
-async function createNewDocument() {
-  showError('');
-  docFile = null;
-  docId = null;
-  docIsNew = true;
-  docxInput.value = '';
-  describeDocument('Document.docx', { pages_estimate: 1, figures: 0, next_figure: 1 }, 'Creating…');
-  newDocxButton.disabled = true;
-  try {
-    const payload = await postForm('/api/smart/blank', new FormData(), 'Could not create a new Word document.');
-    if (!docIsNew) return;
-    describeDocument(payload.name, payload, 'New blank document');
-    insertMode.value = 'end';
+  function setDocument(next, note) {
+    doc = next;
+    const { info } = doc;
+    docName.textContent = doc.name;
+    docName.title = doc.name;
+    const parts = [];
+    if (note) parts.push(note);
+    else if (doc.kind === 'new') parts.push('Blank');
+    else parts.push(plural(info.pages_estimate, 'page'));
+    if (info.figures) parts.push(plural(info.figures, 'figure'));
+    docInfo.textContent = parts.join(' · ');
+    docReset.hidden = doc.kind === 'new';
+    continueOption.disabled = !info.figures;
+    insertMode.value = info.figures ? 'continue' : 'end';
+    startFigure.placeholder = `Auto (${info.next_figure})`;
     updateInsertFields();
-  } catch (failure) {
-    if (!docIsNew) return;
-    docIsNew = false;
-    docStatus.hidden = true;
-    showError(failure.message);
-  } finally {
-    newDocxButton.disabled = false;
+    updateCaptionPreview();
   }
-}
 
-async function setDocument(file) {
-  if (!file) return;
-  if (!/\.docx$/i.test(file.name)) {
-    showError('Only Word .docx documents are supported.');
-    return;
-  }
-  showError('');
-  docFile = file;
-  docIsNew = false;
-  docId = null;
-  describeDocument(file.name, { pages_estimate: 1, figures: 0, next_figure: 1 }, 'Reading…');
-  const data = new FormData();
-  data.append('docx', file, file.name);
-  try {
-    const payload = await postForm('/api/smart/inspect', data, 'Could not read this Word document.');
-    if (docFile !== file) return;
-    describeDocument(file.name, payload);
-    insertMode.value = payload.figures ? 'continue' : 'end';
-    updateInsertFields();
-  } catch (failure) {
-    if (docFile !== file) return;
-    docFile = null;
-    docStatus.hidden = true;
-    showError(failure.message);
-  }
-}
-
-function setCodeFiles(files) {
-  const all = [...files];
-  codeFiles = all.filter(file => /\.(html|css)$/i.test(file.name));
-  codeList.replaceChildren();
-  for (const file of codeFiles) {
-    const item = document.createElement('li');
-    const badge = document.createElement('span');
-    const name = document.createElement('span');
-    badge.className = 'file-badge';
-    badge.textContent = file.name.toLowerCase().endsWith('.css') ? 'CSS' : 'HTML';
-    name.textContent = file.name;
-    item.append(badge, name);
-    codeList.append(item);
-  }
-  const skipped = all.length - codeFiles.length;
-  showError(skipped ? `Skipped ${skipped} file${skipped === 1 ? '' : 's'} that ${skipped === 1 ? 'is' : 'are'} not .html or .css.` : '');
-}
-
-function wireDropzone(zone, onFiles) {
-  for (const eventName of ['dragenter', 'dragover']) {
-    zone.addEventListener(eventName, event => {
-      event.preventDefault();
-      zone.classList.add('dragging');
-    });
-  }
-  for (const eventName of ['dragleave', 'drop']) {
-    zone.addEventListener(eventName, event => {
-      event.preventDefault();
-      zone.classList.remove('dragging');
-    });
-  }
-  zone.addEventListener('drop', event => onFiles(event.dataTransfer.files));
-}
-
-docxInput.addEventListener('change', () => setDocument(docxInput.files[0]));
-wireDropzone(docxDropzone, files => setDocument(files[0]));
-newDocxButton.addEventListener('click', createNewDocument);
-codeInput.addEventListener('change', () => setCodeFiles(codeInput.files));
-wireDropzone(codeDropzone, setCodeFiles);
-
-function figureSlot(figure) {
-  const slot = document.createElement('figure');
-  slot.className = 'doc-slot';
-  const image = document.createElement('img');
-  image.src = figure.image_url;
-  image.alt = `Screenshot for ${figure.caption}`;
-  const caption = document.createElement('figcaption');
-  caption.className = 'doc-caption';
-  caption.textContent = figure.caption;
-  slot.append(image, caption);
-  return slot;
-}
-
-function renderPages(figures) {
-  smartResult.replaceChildren();
-  let page = null;
-  for (const figure of figures) {
-    if (!page || figure.page_slot === 1) {
-      page = document.createElement('div');
-      page.className = 'doc-page';
-      smartResult.append(page);
-      if (figure.page_slot === 2) {
-        const earlier = document.createElement('div');
-        earlier.className = 'doc-slot doc-slot-earlier';
-        earlier.textContent = 'Earlier figure';
-        page.append(earlier);
-      }
+  async function openDocument(file) {
+    if (!file) return;
+    if (!/\.docx$/i.test(file.name)) {
+      showError('Only Word .docx files work here.');
+      return;
     }
-    page.append(figureSlot(figure));
+    showError('');
+    const pending = { kind: 'file', file, name: file.name, info: BLANK };
+    setDocument(pending, 'Reading…');
+    const data = new FormData();
+    data.append('docx', file, file.name);
+    try {
+      const info = await postForm('/api/smart/inspect', data, "Couldn't read this document.");
+      if (doc === pending) setDocument({ ...pending, info });
+    } catch (failure) {
+      if (doc !== pending) return;
+      setDocument({ kind: 'new', name: 'New document', info: BLANK });
+      showError(failure.message);
+    }
   }
-  return smartResult.children.length;
-}
 
-smartForm.addEventListener('submit', async event => {
-  event.preventDefault();
-  if (!docFile && !docId && !docIsNew) {
-    showError('Choose a Word (.docx) document, or click New document.');
-    return;
+  function addFiles(files) {
+    const docx = files.find(file => /\.docx$/i.test(file.name));
+    if (docx) openDocument(docx);
+    const others = files.filter(file => file !== docx && !/\.docx$/i.test(file.name));
+    const skipped = code.add(others);
+    if (!docx || skipped) showError(skippedMessage(skipped));
   }
-  if (!codeFiles.length) {
-    showError('Choose at least one HTML or CSS file.');
-    return;
+
+  docInput.addEventListener('change', () => {
+    openDocument(docInput.files[0]);
+    docInput.value = '';
+  });
+  docReset.addEventListener('click', () => {
+    showError('');
+    setDocument({ kind: 'new', name: 'New document', info: BLANK });
+  });
+  wireDropTarget(docCard, files => openDocument(files[0]));
+
+  codeInput.addEventListener('change', () => {
+    addFiles([...codeInput.files]);
+    codeInput.value = '';
+  });
+  wireDropTarget($('#code-drop'), addFiles);
+
+  function updateInsertFields() {
+    afterPageField.hidden = insertMode.value !== 'after_page';
   }
-  if (codeFiles.length > MAX_FILES) {
-    showError(`Choose up to ${MAX_FILES} code files at a time.`);
-    return;
+  insertMode.addEventListener('change', updateInsertFields);
+
+  function updateCaptionPreview() {
+    const first = code.files[0];
+    const name = first ? first.name : 'index.html';
+    const dot = name.lastIndexOf('.');
+    const stem = dot > 0 ? name.slice(0, dot) : name;
+    const ext = dot > 0 ? name.slice(dot) : '';
+    const number = Number(startFigure.value) || doc.info.next_figure;
+    const values = { n: number, file_no: 1, part: 1, stem, ext, file: name };
+    let unknown = false;
+    const text = (captionInput.value.trim() || captionInput.defaultValue)
+      .replace(/\{\{|\}\}|\{(\w*)\}/g, (match, field) => {
+        if (match === '{{') return '{';
+        if (match === '}}') return '}';
+        if (field in values) return values[field];
+        unknown = true;
+        return match;
+      });
+    captionPreview.textContent = unknown ? 'Unknown tag. See Caption tags.' : text;
+    captionPreview.style.color = unknown ? 'var(--danger)' : '';
   }
-  const uploadBytes = codeFiles.reduce((total, file) => total + file.size, docFile?.size ?? 0);
-  if (uploadBytes > MAX_UPLOAD_BYTES) {
-    showError('The document and code files are larger than 40 MB together. Upload fewer code files at a time.');
-    return;
+  captionInput.addEventListener('input', updateCaptionPreview);
+  startFigure.addEventListener('input', updateCaptionPreview);
+
+  function figureSlot(figure) {
+    const slot = document.createElement('figure');
+    slot.className = 'doc-slot';
+    const image = document.createElement('img');
+    image.src = figure.image_url;
+    image.alt = figure.caption;
+    image.loading = 'lazy';
+    const caption = document.createElement('figcaption');
+    caption.className = 'doc-caption';
+    caption.textContent = figure.caption;
+    slot.append(image, caption);
+    return slot;
   }
-  showError('');
-  buildButton.disabled = true;
-  buildButton.querySelector('span').textContent = 'Building…';
-  const data = new FormData(smartForm);
-  data.delete('docx');
-  data.delete('files');
-  if (docId) data.append('doc_id', docId);
-  else if (docIsNew) data.append('new_document', '1');
-  else data.append('docx', docFile, docFile.name);
-  for (const file of codeFiles) data.append('files', file, file.name);
-  try {
-    const payload = await postForm('/api/smart/build', data, 'Could not build this document.');
-    lastBuild = payload;
-    const pages = renderPages(payload.figures);
-    const first = payload.figures[0].n;
-    const last = payload.figures[payload.figures.length - 1].n;
-    emptyState.hidden = true;
-    smartResult.hidden = false;
-    resultControls.hidden = false;
-    previewCount.textContent = `${plural(payload.figures.length, 'figure')} on ${plural(pages, 'page')} · download within ${previewCount.dataset.keep}`;
-    smartSummary.textContent = first === last ? `Added Fig ${first}` : `Added Fig ${first}–${last}`;
-    downloadDocx.href = payload.download_url;
-    downloadDocx.download = payload.name;
-    keepAdding.disabled = false;
-    smartSummary.hidden = false;
-    window.setTimeout(() => {
-      const { top, bottom } = resultControls.getBoundingClientRect();
-      if (top < 0 || bottom > window.innerHeight - 90) {
-        window.scrollBy({ top: top - 24, behavior: 'smooth' });
+
+  function renderPages(figures) {
+    pages.replaceChildren();
+    let page = null;
+    for (const figure of figures) {
+      if (!page || figure.page_slot === 1) {
+        page = document.createElement('div');
+        page.className = 'doc-page';
+        pages.append(page);
+        if (figure.page_slot === 2) {
+          const earlier = document.createElement('div');
+          earlier.className = 'doc-slot earlier';
+          earlier.textContent = 'Earlier figure';
+          page.append(earlier);
+        }
       }
-    }, 50);
-  } catch (failure) {
-    showError(failure.message);
-  } finally {
-    buildButton.disabled = false;
-    buildButton.querySelector('span').textContent = 'Build Word document';
+      page.append(figureSlot(figure));
+    }
+    pages.scrollTop = 0;
+    return pages.children.length;
   }
-});
 
-keepAdding.addEventListener('click', () => {
-  if (!lastBuild) return;
-  docId = lastBuild.doc_id;
-  docFile = null;
-  docIsNew = false;
-  docxInput.value = '';
-  describeDocument(lastBuild.name, {
-    pages_estimate: lastBuild.pages_estimate,
-    figures: lastBuild.total_figures,
-    next_figure: lastBuild.next_figure,
-  }, 'Updated copy');
-  codeInput.value = '';
-  setCodeFiles([]);
-  startFigure.value = '';
-  insertMode.value = 'continue';
-  updateInsertFields();
-  keepAdding.disabled = true;
-  codeDropzone.scrollIntoView({ behavior: 'smooth', block: 'center' });
-});
+  function setBuilding(busy) {
+    setBusy(busy);
+    loading.hidden = !busy;
+    if (busy) empty.hidden = true;
+    else empty.hidden = !pages.hidden;
+  }
 
-updateInsertFields();
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const problem = checkUpload(code.files, doc.kind === 'file' ? doc.file.size : 0);
+    if (problem) {
+      showError(problem);
+      return;
+    }
+    showError('');
+    setBuilding(true);
+    const data = new FormData(form);
+    if (doc.kind === 'id') data.append('doc_id', doc.id);
+    else if (doc.kind === 'file') data.append('docx', doc.file, doc.file.name);
+    else data.append('new_document', '1');
+    for (const file of code.files) data.append('files', file, file.name);
+    try {
+      const result = await postForm('/api/smart/build', data, "Couldn't build this document.");
+      lastBuild = result;
+      const count = renderPages(result.figures);
+      const first = result.figures[0].n;
+      const last = result.figures[result.figures.length - 1].n;
+      pages.hidden = false;
+      actions.hidden = false;
+      keepAdding.disabled = false;
+      summary.textContent = `${first === last ? `Fig ${first}` : `Fig ${first}–${last}`} · ${plural(count, 'page')}`;
+      download.href = result.download_url;
+      download.download = result.name;
+    } catch (failure) {
+      showError(failure.message);
+    } finally {
+      setBuilding(false);
+    }
+  });
 
-if (window.wireHermitDownloadLink) window.wireHermitDownloadLink(downloadDocx);
+  keepAdding.addEventListener('click', () => {
+    if (!lastBuild) return;
+    showError('');
+    setDocument({
+      kind: 'id',
+      id: lastBuild.doc_id,
+      name: lastBuild.name,
+      info: {
+        pages_estimate: lastBuild.pages_estimate,
+        figures: lastBuild.total_figures,
+        next_figure: lastBuild.next_figure,
+      },
+    });
+    code.clear();
+    startFigure.value = '';
+    updateCaptionPreview();
+    keepAdding.disabled = true;
+    $('#code-drop').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+
+  setDocument(doc);
+  window.wireHermitDownloadLink?.(download);
+}

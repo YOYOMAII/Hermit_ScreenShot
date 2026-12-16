@@ -17,7 +17,8 @@ from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 
 from docx import Document
 from docx.opc.exceptions import PackageNotFoundError
-from flask import Flask, abort, jsonify, render_template, request, send_from_directory
+from flask import (Flask, abort, jsonify, redirect, render_template, request,
+                   send_from_directory, url_for)
 from werkzeug.exceptions import InternalServerError, RequestEntityTooLarge
 
 from app_paths import data_root, is_frozen, resource_root
@@ -92,19 +93,34 @@ def start_background_tasks() -> None:
 
 
 @app.context_processor
-def desktop_flag():
-    return {"desktop_mode": bool(app.config.get("HERMIT_DESKTOP"))}
+def page_globals():
+    return {"desktop_mode": bool(app.config.get("HERMIT_DESKTOP")),
+            "keep_hours": KEEP_RESULTS_HOURS}
+
+
+@app.before_request
+def refuse_cross_site_posts():
+    # Another website open in the browser could otherwise post to this local server.
+    # Requests without the header (older browsers, the desktop bridge, tests) are allowed.
+    if request.method == "POST" and request.headers.get("Sec-Fetch-Site", "same-origin") not in (
+            "same-origin", "none"):
+        return jsonify(error="Cross-site requests are not allowed."), 403
+    return None
 
 
 @app.get("/")
-def index():
-    return render_template("index.html", keep_hours=KEEP_RESULTS_HOURS)
+def smart():
+    return render_template("smart.html", page="smart", default_caption=DEFAULT_CAPTION)
+
+
+@app.get("/images")
+def images():
+    return render_template("images.html", page="images")
 
 
 @app.get("/smart")
-def smart():
-    return render_template("smart.html", default_caption=DEFAULT_CAPTION,
-                           keep_hours=KEEP_RESULTS_HOURS)
+def old_smart():
+    return redirect(url_for("smart"), code=301)
 
 
 def page_sort_key(path: Path):
@@ -114,13 +130,22 @@ def page_sort_key(path: Path):
     return path.stem.lower(), 0
 
 
+FIELD_LABELS = {"font_size": "Font", "active_line": "Highlight line", "after_page": "Page",
+                "start_figure": "Start #"}
+
+
 def integer_option(name: str, default: int, minimum: int, maximum: int) -> int:
+    """Read a whole-number form field; an empty field means the default."""
+    label = FIELD_LABELS.get(name, name.replace("_", " ").capitalize())
+    raw = (request.form.get(name) or "").strip()
+    if not raw:
+        return default
     try:
-        value = int(request.form.get(name, default))
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name.replace('_', ' ').capitalize()} must be a number.") from exc
+        value = int(raw)
+    except ValueError as exc:
+        raise ValueError(f"{label} must be a whole number.") from exc
     if not minimum <= value <= maximum:
-        raise ValueError(f"{name.replace('_', ' ').capitalize()} must be {minimum}–{maximum}.")
+        raise ValueError(f"{label} must be {minimum}–{maximum}.")
     return value
 
 
@@ -219,7 +244,7 @@ def smart_source():
     if doc_id:
         folder = SMART_ROOT / doc_id
         if not BATCH_ID.fullmatch(doc_id) or not (folder / "document.docx").is_file():
-            raise ValueError("That document is no longer available. Upload the .docx again.")
+            raise ValueError("This document expired. Open the .docx again.")
         name_file = folder / "name.txt"
         name = name_file.read_text(encoding="utf-8") if name_file.is_file() else "document.docx"
         return folder / "document.docx", name
@@ -235,15 +260,6 @@ def smart_source():
         name = "document.docx"
     # Python 3.9's SpooledTemporaryFile lacks seekable(), which zipfile needs.
     return io.BytesIO(upload.read()), name
-
-
-@app.post("/api/smart/blank")
-def smart_blank():
-    try:
-        info = inspect_document(io.BytesIO(blank_docx_bytes()))
-    except (BadZipFile, KeyError, PackageNotFoundError):
-        return jsonify(error="Could not create a new Word document."), 400
-    return jsonify(name="Document.docx", **info)
 
 
 @app.post("/api/smart/inspect")

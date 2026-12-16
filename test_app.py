@@ -49,6 +49,21 @@ class UploadPageTests(unittest.TestCase):
                         # One 900-character line needs many wrapped rows.
                         self.assertGreater(second.height, 5 * 46)
 
+    def test_empty_optional_fields_use_defaults(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(web_app, "OUTPUT_ROOT", Path(folder)):
+                with web_app.app.test_client() as client:
+                    response = client.post("/api/render", data={
+                        "files": (io.BytesIO(b"<p>hi</p>\n"), "index.html"),
+                        "active_line": "", "width": " ",
+                    }, content_type="multipart/form-data")
+                    self.assertEqual(response.status_code, 200, response.json)
+                    bad = client.post("/api/render", data={
+                        "files": (io.BytesIO(b"<p>hi</p>\n"), "index.html"), "font_size": "big",
+                    }, content_type="multipart/form-data")
+                    self.assertEqual(bad.status_code, 400)
+                    self.assertEqual(bad.json["error"], "Font must be a whole number.")
+
     def test_rejects_other_file_types(self):
         with tempfile.TemporaryDirectory() as folder:
             with patch.object(web_app, "OUTPUT_ROOT", Path(folder)):

@@ -160,16 +160,37 @@ class SmartPageTests(unittest.TestCase):
         document.add_paragraph("Report")
         self.docx = docx_bytes(document)
 
-    def build(self, **fields):
+    def build(self, headers=None, **fields):
         data = {"files": (io.BytesIO(b"<p>hello</p>\n" * 21), "index.html"), "lines": "20"}
         data.update(fields)
-        return self.client.post("/api/smart/build", data=data, content_type="multipart/form-data")
+        return self.client.post("/api/smart/build", data=data, content_type="multipart/form-data",
+                                headers=headers or {"Sec-Fetch-Site": "same-origin"})
 
-    def test_pages_link_to_each_other(self):
-        self.assertIn(b'href="/smart"', self.client.get("/").data)
-        page = self.client.get("/smart")
-        self.assertEqual(page.status_code, 200)
-        self.assertIn(b"Build Word document", page.data)
+    def test_smart_is_the_home_page_and_links_to_images(self):
+        home = self.client.get("/")
+        self.assertEqual(home.status_code, 200)
+        self.assertIn(b'id="smart-form"', home.data)
+        self.assertIn(b'href="/images"', home.data)
+        images = self.client.get("/images")
+        self.assertEqual(images.status_code, 200)
+        self.assertIn(b'href="/"', images.data)
+
+    def test_old_smart_address_redirects_home(self):
+        response = self.client.get("/smart")
+        self.assertEqual(response.status_code, 301)
+        self.assertTrue(response.headers["Location"].endswith("/"))
+
+    def test_refuses_posts_from_other_sites(self):
+        response = self.client.post("/api/smart/build", data={"new_document": "1"},
+                                    headers={"Sec-Fetch-Site": "cross-site"})
+        self.assertEqual(response.status_code, 403)
+        same = self.build(new_document="1", headers=None)
+        self.assertEqual(same.status_code, 200, same.json)
+
+    def test_blank_number_fields_use_defaults(self):
+        response = self.build(new_document="1", start_figure="", lines="", font_size="")
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertEqual(len(response.json["figures"]), 2)
 
     def test_build_then_keep_adding_to_the_same_document(self):
         response = self.build(docx=(io.BytesIO(self.docx), "report.docx"))
@@ -222,12 +243,6 @@ class SmartPageTests(unittest.TestCase):
         response = self.build(doc_id="0123456789ab")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(self.client.get("/api/smart/files/../etc/passwd").status_code, 404)
-
-    def test_blank_document_endpoint(self):
-        response = self.client.post("/api/smart/blank", data={}, content_type="multipart/form-data")
-        self.assertEqual(response.status_code, 200, response.json)
-        self.assertEqual(response.json["name"], "Document.docx")
-        self.assertEqual(response.json["next_figure"], 1)
 
     def test_build_from_new_document_flag(self):
         response = self.build(new_document="1")

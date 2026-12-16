@@ -24,7 +24,7 @@ function waitForDesktopApi(timeoutMs = 8000) {
 async function hermitDownload(url, filename) {
   if (isDesktopApp) {
     const api = await waitForDesktopApi();
-    if (!api) throw new Error('The app is still starting. Wait a moment and click Download again.');
+    if (!api) throw new Error('Still starting. Try again in a moment.');
     const result = await api.save_download(url, filename || 'download');
     if (!result?.ok) throw new Error(result?.error || 'Could not save file.');
     return { mode: 'desktop', ...result };
@@ -32,8 +32,8 @@ async function hermitDownload(url, filename) {
 
   const absolute = new URL(url, window.location.href).href;
   const response = await fetch(absolute, { credentials: 'same-origin' });
-  if (response.status === 404) throw new Error('This file has expired. Build it again.');
-  if (!response.ok) throw new Error('Could not download file. Try again.');
+  if (response.status === 404) throw new Error('This file expired. Build it again.');
+  if (!response.ok) throw new Error("Couldn't download. Try again.");
   const blob = await response.blob();
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -54,6 +54,7 @@ let savedNotice = null;
 function noticeButton(label, onClick) {
   const button = document.createElement('button');
   button.type = 'button';
+  button.className = 'button';
   button.textContent = label;
   button.addEventListener('click', onClick);
   return button;
@@ -61,12 +62,15 @@ function noticeButton(label, onClick) {
 
 function showSavedNotice(result, error) {
   savedNotice?.remove();
+  window.clearTimeout(showSavedNotice.timer);
   const notice = document.createElement('div');
-  notice.className = `saved-notice${error ? ' is-error' : ''}`;
+  notice.className = `notice${error ? ' is-error' : ''}`;
   notice.setAttribute('role', error ? 'alert' : 'status');
 
+  const dot = document.createElement('span');
+  dot.className = 'notice-dot';
   const text = document.createElement('div');
-  text.className = 'saved-notice-text';
+  text.className = 'notice-text';
   const title = document.createElement('strong');
   const detail = document.createElement('span');
   if (error) {
@@ -78,33 +82,37 @@ function showSavedNotice(result, error) {
     detail.title = result.path;
   } else {
     title.textContent = 'Downloaded';
-    detail.textContent = `${result.name} — check your Downloads folder.`;
+    detail.textContent = result.name;
   }
   text.append(title, detail);
 
   const actions = document.createElement('div');
-  actions.className = 'saved-notice-actions';
+  actions.className = 'notice-actions';
   if (!error && result.mode === 'desktop') {
     const api = window.pywebview.api;
     const run = async call => {
       const outcome = await call(result.path);
-      if (!outcome?.ok) detail.textContent = outcome?.error || 'Could not open the file.';
+      if (!outcome?.ok) detail.textContent = outcome?.error || "Couldn't open the file.";
     };
-    const folderLabel = result.platform === 'darwin' ? 'Show in Finder'
-      : result.platform === 'win32' ? 'Show in folder' : 'Open folder';
     actions.append(
       noticeButton('Open', () => run(api.open_file)),
-      noticeButton(folderLabel, () => run(api.show_in_folder)),
+      noticeButton(result.platform === 'darwin' ? 'Finder' : 'Folder', () => run(api.show_in_folder)),
     );
   }
-  const close = noticeButton('×', () => notice.remove());
-  close.className = 'saved-notice-close';
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'icon-button small';
   close.setAttribute('aria-label', 'Close');
+  close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  close.addEventListener('click', () => notice.remove());
   actions.append(close);
 
-  notice.append(text, actions);
-  (document.querySelector('.app-shell') || document.body).append(notice);
+  notice.append(dot, text, actions);
+  document.body.append(notice);
   savedNotice = notice;
+  if (!error && result.mode !== 'desktop') {
+    showSavedNotice.timer = window.setTimeout(() => notice.remove(), 5000);
+  }
 }
 
 window.showSavedNotice = showSavedNotice;

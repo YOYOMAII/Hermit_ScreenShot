@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Hermit · Images{% endblock %}
+
+{% block panel %}
+<form id="images-form" class="form" novalidate>
+  <section class="group">
+    <div class="group-head">
+      <h2>Code</h2>
+      <button type="button" class="text-button" id="code-clear" hidden>Clear</button>
+    </div>
+    <label class="dropzone" id="code-drop" for="code-files">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+      <strong>Drop HTML or CSS</strong>
+      <span>or click to browse</span>
+      <input id="code-files" class="visually-hidden" type="file" accept=".html,.css,text/html,text/css" multiple>
+    </label>
+    <ul class="file-list" id="code-list" aria-live="polite"></ul>
+  </section>
+
+  <section class="group">
+    <div class="fields">
+      <label class="field"><span>Lines</span><input name="lines" type="number" min="1" max="100" value="20" inputmode="numeric"></label>
+      <label class="field"><span>Theme</span>
+        <select name="theme" id="theme"><option value="light">Light</option><option value="light-modern">Modern</option><option value="dark">Dark</option></select>
+      </label>
+    </div>
+  </section>
+
+  <details class="more">
+    <summary>More</summary>
+    <div class="fields">
+      <label class="field"><span>Font</span><input name="font_size" type="number" min="8" max="48" value="24" inputmode="numeric"></label>
+      <label class="field"><span>Width</span><input name="width" type="number" min="200" max="4000" value="1200" inputmode="numeric"></label>
+      <label class="field"><span>Highlight line</span><input name="active_line" type="number" min="0" placeholder="None" inputmode="numeric"></label>
+    </div>
+  </details>
+
+  <button class="button primary wide" type="submit" id="build-button">
+    <span class="spinner" aria-hidden="true" hidden></span>
+    <span class="label">Generate</span>
+  </button>
+  <p class="form-error" id="form-error" role="alert" hidden></p>
+</form>
+{% endblock %}
+
+{% block stage %}
+<div class="stage-head">
+  <div>
+    <h1>Preview</h1>
+    <span class="muted" id="summary">No images yet</span>
+  </div>
+  <div class="actions" id="actions" hidden>
+    <a class="button" id="download-current" download>Image</a>
+    <a class="button primary" id="download-all" download="screenshots.zip">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg>
+      All (.zip)
+    </a>
+  </div>
+</div>
+<div class="stage" id="stage">
+  <div class="loading" id="loading" hidden><span class="spinner"></span><p>Generating…</p></div>
+  <div class="empty" id="empty">
+    <div class="code-sample" aria-hidden="true">
+      <span class="ln">1</span><span><b class="t">&lt;main</b> <b class="a">class</b>=<b class="s">"page"</b><b class="t">&gt;</b></span>
+      <span class="ln">2</span><span>&nbsp;&nbsp;<b class="t">&lt;h1&gt;</b>Hello<b class="t">&lt;/h1&gt;</b></span>
+      <span class="ln">3</span><span><b class="t">&lt;/main&gt;</b></span>
+    </div>
+    <p>Add code, then Generate</p>
+  </div>
+  <div class="viewer" id="viewer" hidden>
+    <img id="preview-image" alt="">
+  </div>
+</div>
+<div class="viewer-bar" id="viewer-bar" hidden>
+  <div class="stepper">
+    <button type="button" class="icon-button small" id="previous" aria-label="Previous image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <span id="position">1 / 1</span>
+    <button type="button" class="icon-button small" id="next" aria-label="Next image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+  </div>
+  <span class="muted image-name" id="image-name"></span>
+  <div class="stepper">
+    <button type="button" class="icon-button small" id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+    <span id="zoom-level" aria-live="polite">Fit</span>
+    <button type="button" class="icon-button small" id="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>
+  </div>
+</div>
+<div class="thumbs" id="thumbs" hidden aria-label="Images"></div>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='images.js') }}" defer></script>{% endblock %}
