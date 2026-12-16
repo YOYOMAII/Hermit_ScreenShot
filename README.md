@@ -55,17 +55,22 @@ python code_screenshot.py index.html --fit-width  # Each PNG only as wide as its
 python code_screenshot.py index.html --wrap  # Wrap long lines like VS Code word wrap
 ```
 
-`--theme` accepts `light` (default), `light-modern`, or `dark`. `--width` sets a minimum, so every source line remains visible. With `--wrap` (what the upload page and HermitSmart use), `--width` is the image width instead: longer lines continue on extra rows without a line number, so a long SVG path or URL no longer makes the whole image wide and tiny. Tabs display at four-space tab stops by default. PNGs are saved with 144 DPI metadata for document insertion.
+`--theme` accepts `light` (default), `light-modern`, or `dark`. `--width` sets a minimum, so every source line remains visible. With `--wrap` (what the app uses), `--width` is the image width instead: longer lines continue on extra rows without a line number, so a long SVG path or URL no longer makes the whole image wide and tiny. Tabs display at four-space tab stops by default. PNGs are saved with 144 DPI metadata for document insertion.
 
 For input files with the same stem (for example, `index.html` and `index.css`), names include the extension to avoid collisions: `index_html1.png` and `index_css1.png`.
 
-## Use the local upload page
+## Use the local app
 
 ```bash
 python app.py
 ```
 
-Open [http://127.0.0.1:5000](http://127.0.0.1:5000). Drop or choose one or more HTML/CSS files, adjust the settings, and select **Generate screenshots**. Preview each image, download it individually, or download the whole batch as a ZIP. Until they're deleted, the images are also saved under `code_screenshots/<batch ID>/`.
+Open [http://127.0.0.1:5000](http://127.0.0.1:5000). The app has two tabs:
+
+- **Smart** (`/`, the start page) puts screenshots into a Word document. See [below](#put-screenshots-into-a-word-document-smart).
+- **Images** (`/images`) makes PNGs only. Drop HTML/CSS files, then select **Generate**. Step through the images with the arrows or the arrow keys, then download one (**Image**) or all of them (**All (.zip)**). Until they're deleted, the images are also saved under `code_screenshots/<batch ID>/`.
+
+Rarely used settings (font size, width, highlight line, start number) are under **More**. The moon/sun button switches the app between light and dark mode.
 
 The page runs only on your computer (`127.0.0.1`). It accepts up to 20 files and 40 MB per upload. Uploaded source files are held temporarily for rendering, then removed. Stop the page with Ctrl+C in its terminal.
 
@@ -75,16 +80,18 @@ If port 5000 is already in use, choose another one: `PORT=5050 python app.py` (o
 
 Source files must be saved as UTF-8. Minified files with extremely long lines (more than about 2,000 characters at the default font size) are refused, because they can't be shown readably in one image; use the original, formatted file.
 
-## Put screenshots into a Word document (HermitSmart)
+## Put screenshots into a Word document (Smart)
 
-Select **HermitSmart** in the top bar (or open [http://127.0.0.1:5000/smart](http://127.0.0.1:5000/smart)). Choose a `.docx` document and one or more HTML/CSS files, set the lines per image, and select **Build Word document**. HermitSmart makes an updated copy of your document; the original is not changed.
+The **Smart** tab opens first. The document starts as a blank **New document**, so you can drop HTML/CSS files and select **Build** right away. To add figures to your own file instead, select **Open** (or drop a `.docx` on the document card or the code drop zone). Smart makes an updated copy; the original is not changed. Select **Download** to save it.
 
-- Each page holds two screenshots, scaled to fill their half of the page. Each screenshot is only as wide as its own longest line, so one very long line elsewhere in a file doesn't shrink the other images. Every image uses Word's **In Front of Text** layout and has a text box below it for the caption, in Arial 11 pt.
-- The default caption is `Fig {n}: {stem}{part}{ext}`, which gives `Fig 1: index1.html`, `Fig 2: index2.html`, and so on. You can change it with `{n}` (figure number), `{stem}`, `{part}`, `{ext}`, `{file}`, and `{file_no}`. For example, `Fig {file_no}.{part}: {file}` gives `Fig 1.2: index.html`. You can also edit any caption later in Word.
-- **Insert position**: *End of document*, *After page N* (0 = before the first page), or *Continue after the last HermitSmart figure*.
-- **Continuing**: select **Keep adding to this document** to add more code files to the copy you just built. You can also upload a document HermitSmart made earlier. HermitSmart finds its last figure, fills an empty second slot on that page, and carries on numbering (Fig 7, Fig 8, …). Figures are found by their hidden drawing names, so editing caption text in Word does not break this.
+- Each page holds two screenshots, scaled to fill their half of the page. Long lines wrap like VS Code word wrap, so one very long line doesn't shrink the whole image. Every image uses Word's **In Front of Text** layout and has a text box below it for the caption, in Arial 11 pt.
+- The default caption is `Fig {n}: {stem}{part}{ext}`, which gives `Fig 1: index1.html`, `Fig 2: index2.html`, and so on. The line under the caption field previews the result. Tags: `{n}` (figure number), `{stem}`, `{part}`, `{ext}`, `{file}`, and `{file_no}` (also listed under **Caption tags**). For example, `Fig {file_no}.{part}: {file}` gives `Fig 1.2: index.html`. You can also edit any caption later in Word.
+- **Insert at**: *End*, *After page…* (0 = before the first page), or *After last figure* (available when the document already has Hermit figures, and picked automatically then).
+- **Add more**: adds more code files to the copy you just built. You can also open a document Hermit made earlier. Hermit finds its last figure, fills an empty second slot on that page, and carries on numbering (Fig 7, Fig 8, …). Figures are found by their hidden drawing names, so editing caption text in Word does not break this.
 
-A `.docx` file does not store page numbers. *After page N* counts pages from the page breaks Word saved in the file and from manual page breaks, so check the result in Word. Updated documents and preview images are saved under `smart_documents/<document ID>/` and deleted automatically after 1 hour, like the screenshots. Download your document before then. *Keep adding* also only works within that hour; after that, upload the downloaded `.docx` again to continue.
+A `.docx` file does not store page numbers. *After page…* counts pages from the page breaks Word saved in the file and from manual page breaks, so check the result in Word. Updated documents and preview images are saved under `smart_documents/<document ID>/` and deleted automatically after 1 hour, like the screenshots. Download your document before then. *Add more* also only works within that hour; after that, open the downloaded `.docx` again to continue.
+
+The old `/smart` address redirects to the start page. The server refuses form posts that a browser marks as coming from another website, so a page open in another tab can't send files to the local app.
 
 ## Before you submit: check your own work
 
@@ -92,7 +99,7 @@ This program copies your code into images exactly as written. It **does not** ch
 
 - Open every PNG and compare it with your source file. Make sure no lines are missing or cut off and the line numbers run in order.
 - Make sure you uploaded the right files and the right version of each file.
-- For HermitSmart, open the downloaded `.docx` in Word and check every page. Make sure each image is on the correct page and each caption and figure number is right. Page positions are estimates.
+- For Smart, open the downloaded `.docx` in Word and check every page. Make sure each image is on the correct page and each caption and figure number is right. Page positions are estimates.
 - Keep your original files. The program never changes them, but keep your own backup anyway.
 
 You are responsible for checking the final result yourself.

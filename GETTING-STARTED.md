@@ -4,7 +4,7 @@
 
 Made by **Pyae Sone Aung**. Free for personal and non-commercial use. Do not sell, share, or change it (see **LICENSE.md**).
 
-HermitScreenshot turns your **HTML** and **CSS** files into pictures that look like code in Visual Studio Code. You can download the images or put them into a **Word** document with **HermitSmart**.
+HermitScreenshot turns your **HTML** and **CSS** files into pictures that look like code in Visual Studio Code. You can download the images or put them into a **Word** document with the **Smart** tab.
 
 Everything runs **on your computer**. Your files are not uploaded to the internet.
 
@@ -98,7 +98,7 @@ Signing costs money each year; most school projects skip it.
 1. **Unzip** `HermitScreenshot-Windows.zip`.
 2. Double-click **`HermitScreenshot.exe`** (and **`GETTING-STARTED.md`** if you want the guide).
 3. The zip contains **one app file** (`HermitScreenshot.exe`) plus the guide — that is normal.
-4. **Download .docx** in HermitSmart saves a new file straight into your **Downloads** folder. A box in the bottom-right corner shows the file name with **Open** and **Show in folder** buttons.
+4. **Download** saves a new file straight into your **Downloads** folder. A box in the bottom-right corner shows the file name with **Open** and **Folder** buttons.
 
 If Windows SmartScreen warns you, see **[“Untrusted” or blocked app](#untrusted-or-blocked-app--mac-and-windows)** above.
 
@@ -106,16 +106,31 @@ If Windows SmartScreen warns you, see **[“Untrusted” or blocked app](#untrus
 
 ---
 
-## Main screen — code screenshots
+## Smart — put screenshots in Word (opens first)
 
-1. Open **HermitScreenshot**.
-2. **Drag and drop** your `.html` or `.css` files onto the page, or click to choose files.
-3. Adjust settings if you want (optional):
-   - **Lines per image** — default 20 lines per PNG
-   - **Theme** — light, light-modern, or dark
-   - **Font size**, **width**, etc.
-4. Click **Generate screenshots**.
-5. **Preview** each image, **download** one file, or **download ZIP** for all.
+1. Open **HermitScreenshot**. The **Smart** tab is the start screen.
+2. **Document** starts as a blank **New document**. To add to your own Word file, click **Open** (or drop a `.docx` on it). Your original file is **not** changed; you get a **new copy**.
+3. Drop your **HTML/CSS** files on **Code** (or click to choose). Click **×** to remove one.
+4. Optional: change **Caption**, or open **More** for lines, font, theme, and start number.
+5. Click **Build**.
+6. Click **Download**. The file goes into your **Downloads** folder (a second download is saved as `name (1).docx`, so nothing is overwritten).
+7. To add more files to the same document, click **Add more**, drop the next files, and **Build** again. Numbering carries on.
+
+### Layout
+
+- **Two screenshots per page**, each with a caption below (Arial 11 pt).
+- Default captions look like: `Fig 1: index1.html`, `Fig 2: index2.html`, …
+- You can edit captions in Word after export.
+
+---
+
+## Images — PNG screenshots only
+
+1. Click the **Images** tab.
+2. Drop your `.html` or `.css` files, or click to choose.
+3. Optional: **Lines**, **Theme**, or **More** (font, width, highlight line).
+4. Click **Generate**.
+5. Use **‹ ›** or the arrow keys to look through images. Click **Image** to save one, or **All (.zip)** for all.
 
 ### Good to know
 
@@ -124,23 +139,6 @@ If Windows SmartScreen warns you, see **[“Untrusted” or blocked app](#untrus
 - Your **original files are never changed** — only copies are used.
 - Save your downloads: **generated files on the app’s server are deleted after about 1 hour**. Files in your **Downloads** folder stay until you delete them.
 - Files must be saved as **UTF-8**. Very long single lines (minified code) may be rejected — use a normal, formatted file.
-
----
-
-## HermitSmart — put screenshots in Word
-
-1. In the app, click **HermitSmart** in the top bar.
-2. Choose your **Word document** (`.docx`). Your original file is **not** modified; you get a **new copy** to download.
-3. Add your **HTML/CSS** code files.
-4. Set **lines per image** and caption options if needed.
-5. Click **Build Word document**.
-6. Click **Download .docx**. The new file goes into your **Downloads** folder (a second download is saved as `name (1).docx`, so nothing is overwritten). Click **Open** in the box that appears, or open it in Microsoft Word.
-
-### Layout
-
-- **Two screenshots per page**, each with a caption below (Arial 11 pt).
-- Default captions look like: `Fig 1: index1.html`, `Fig 2: index2.html`, …
-- You can edit captions in Word after export.
 
 ### Before you submit
 
@@ -168,8 +166,8 @@ HermitScreenshot **does not check** if your code is correct. **You** must:
 | Windows blocks the app | **More info** → **Run anyway** |
 | “Upload too large” | Fewer files or smaller files (limit 40 MB per batch) |
 | “Only .html and .css” | Rename or export the correct file type |
-| Empty or error after generate | Use formatted source, not one giant minified line |
-| HermitSmart page position wrong | Word page numbers are estimates — move figures in Word if needed |
+| Empty or error after Generate | Use formatted source, not one giant minified line |
+| Smart page position wrong | Word page numbers are estimates — move figures in Word if needed |
 
 ---
 
